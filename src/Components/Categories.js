@@ -1,18 +1,25 @@
-// components/Categories.js
+// Components/Categories.jsx
 import React from "react";
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from "react-native";
 import { Ionicons } from '@expo/vector-icons';
 
 const Categories = ({ categories, activeCategory, onSelectCategory }) => {
   const getCategoryIcon = (category) => {
-    const iconMap = {
-      "Bebidas calientes": "cafe",
-      "Bebidas frías": "snow",
-      "Postres": "ice-cream",
-      "Comida": "fast-food",
-      "Todos": "apps",
-    };
-    return iconMap[category] || "pricetag";
+    // Normalizar el nombre para comparación más flexible
+    const categoryLower = category.toLowerCase();
+    
+    if (categoryLower.includes('caliente') || categoryLower.includes('té') || categoryLower.includes('te')) {
+      return "cafe";
+    } else if (categoryLower.includes('frí') || categoryLower.includes('fría')) {
+      return "snow";
+    } else if (categoryLower.includes('postre') || categoryLower.includes('dulce')) {
+      return "ice-cream";
+    } else if (categoryLower.includes('comida') || categoryLower.includes('plato')) {
+      return "fast-food";
+    } else if (category === "Todos") {
+      return "apps";
+    }
+    return "pricetag";
   };
 
   return (
@@ -22,9 +29,9 @@ const Categories = ({ categories, activeCategory, onSelectCategory }) => {
       style={styles.categoriasScroll}
       contentContainerStyle={styles.categoriasContainer}
     >
-      {categories.map((cat) => (
+      {categories.map((cat, index) => (
         <TouchableOpacity
-          key={cat}
+          key={`${cat}-${index}`}
           style={[
             styles.categoriaBtn,
             activeCategory === cat && styles.categoriaBtnActiva,
@@ -73,6 +80,7 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
     elevation: 2,
     gap: 6,
+    marginRight: 10,
   },
   categoriaBtnActiva: {
     backgroundColor: "#c9a880",

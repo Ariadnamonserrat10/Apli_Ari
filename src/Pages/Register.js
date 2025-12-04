@@ -1,15 +1,15 @@
 import React, { useState, useRef, useEffect } from "react";
-import { 
-  View, 
-  Text, 
-  TextInput, 
-  TouchableOpacity, 
-  StyleSheet, 
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
   Animated,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Alert
+  Alert,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 
@@ -17,10 +17,11 @@ const Register = ({ navigation }) => {
   const [usuario, setUsuario] = useState("");
   const [contraseña, setContraseña] = useState("");
   const [confirmarContraseña, setConfirmarContraseña] = useState("");
-  
+  const [loading, setLoading] = useState(false);
+
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(50)).current;
-  
+
   // Animaciones para las partículas
   const particles = useRef(
     Array.from({ length: 10 }, () => ({
@@ -48,7 +49,7 @@ const Register = ({ navigation }) => {
     // Animación de partículas
     particles.forEach((particle, index) => {
       const delay = index * 300;
-      
+
       Animated.loop(
         Animated.sequence([
           Animated.delay(delay),
@@ -82,22 +83,81 @@ const Register = ({ navigation }) => {
     });
   }, []);
 
-  const handleRegistro = () => {
+  const handleRegistro = async () => {
+    // Validar campos vacíos
     if (!usuario || !contraseña || !confirmarContraseña) {
       Alert.alert("Error", "Por favor completa todos los campos");
       return;
     }
-    
+
+    // Validar que las contraseñas coincidan
     if (contraseña !== confirmarContraseña) {
       Alert.alert("Error", "Las contraseñas no coinciden");
       return;
     }
-    
-    // Aquí iría la lógica de registro
-    console.log("Registro:", usuario);
-    Alert.alert("Éxito", "Cuenta creada exitosamente", [
-      { text: "OK", onPress: () => navigation.goBack() }
-    ]);
+
+    // Validar longitud mínima de contraseña
+    if (contraseña.length < 4) {
+      Alert.alert("Error", "La contraseña debe tener al menos 4 caracteres");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      console.log("Intentando registrar usuario...");
+      
+      const response = await fetch(
+        "http://192.168.218.71/CoffeKo_API/register.php",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+          },
+          body: JSON.stringify({
+            usuario: usuario.trim(),
+            contraseña: contraseña,
+          }),
+        }
+      );
+
+      console.log("Respuesta del servidor recibida");
+      
+      const data = await response.json();
+      console.log("Datos recibidos:", data);
+
+      if (data.success) {
+        Alert.alert(
+          "¡Éxito!",
+          "Cuenta creada exitosamente. Ahora puedes iniciar sesión.",
+          [
+            {
+              text: "Ir a Login",
+              onPress: () => navigation.goBack(),
+            },
+          ]
+        );
+        
+        // Limpiar campos
+        setUsuario("");
+        setContraseña("");
+        setConfirmarContraseña("");
+      } else {
+        Alert.alert("Error", data.message || "No se pudo crear la cuenta");
+      }
+    } catch (error) {
+      console.error("Error completo:", error);
+      Alert.alert(
+        "Error de Conexión",
+        "No se pudo conectar con el servidor. Verifica:\n\n" +
+        "1. Que XAMPP/WAMP esté ejecutándose\n" +
+        "2. La IP sea correcta\n" +
+        "3. La carpeta CoffeKo_API exista en htdocs"
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -109,7 +169,7 @@ const Register = ({ navigation }) => {
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.keyboardView}
       >
-        <ScrollView 
+        <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
@@ -158,6 +218,7 @@ const Register = ({ navigation }) => {
                     value={usuario}
                     onChangeText={setUsuario}
                     autoCapitalize="none"
+                    editable={!loading}
                   />
                 </View>
               </View>
@@ -174,6 +235,7 @@ const Register = ({ navigation }) => {
                     onChangeText={setContraseña}
                     secureTextEntry
                     autoCapitalize="none"
+                    editable={!loading}
                   />
                 </View>
               </View>
@@ -190,31 +252,36 @@ const Register = ({ navigation }) => {
                     onChangeText={setConfirmarContraseña}
                     secureTextEntry
                     autoCapitalize="none"
+                    editable={!loading}
                   />
                 </View>
               </View>
 
               {/* Botón Crear Cuenta */}
-              <TouchableOpacity 
-                style={styles.registerButton}
+              <TouchableOpacity
+                style={[styles.registerButton, loading && styles.buttonDisabled]}
                 onPress={handleRegistro}
                 activeOpacity={0.8}
+                disabled={loading}
               >
                 <LinearGradient
-                  colors={["#3e2723", "#5d4037"]}
+                  colors={loading ? ["#8d6e63", "#a1887f"] : ["#3e2723", "#5d4037"]}
                   style={styles.buttonGradient}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                 >
-                  <Text style={styles.registerButtonText}>Crear Cuenta</Text>
+                  <Text style={styles.registerButtonText}>
+                    {loading ? "Creando cuenta..." : "Crear Cuenta"}
+                  </Text>
                 </LinearGradient>
               </TouchableOpacity>
 
               {/* Botón Volver */}
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.backButton}
                 onPress={() => navigation.goBack()}
                 activeOpacity={0.8}
+                disabled={loading}
               >
                 <Text style={styles.backButtonText}>
                   ¿Ya tienes cuenta? Inicia sesión
@@ -321,6 +388,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 5,
+  },
+  buttonDisabled: {
+    opacity: 0.6,
   },
   buttonGradient: {
     paddingVertical: 16,

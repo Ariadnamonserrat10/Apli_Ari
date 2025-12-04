@@ -10,7 +10,7 @@ const AppBar = ({ onMenuPress }) => {
         <View>
           <Text style={styles.appBarTitle}>Coffeko</Text>
           <Text style={styles.appBarSubtitle}>
-            Order your energy punch right away!
+            Una orden mas!
           </Text>
         </View>
       </View>

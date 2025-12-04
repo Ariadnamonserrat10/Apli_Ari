@@ -21,7 +21,7 @@ const ProductCard = ({ producto, onPress }) => {
             <Text style={styles.rating}>{producto.calificacion}</Text>
           </View>
 
-          <Text style={styles.volume}>Volume: {producto.volumen}</Text>
+          <Text style={styles.volume}>Volumen: {producto.volumen}</Text>
 
           <View style={styles.cardFooter}>
             <TouchableOpacity style={styles.favoriteBtn}>

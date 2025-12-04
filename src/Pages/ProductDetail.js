@@ -59,11 +59,11 @@ const ProductDetail = ({ route, navigation }) => {
           <Text style={styles.description}>{producto.descripcion}</Text>
 
           <TouchableOpacity>
-            <Text style={styles.readMore}>Read More</Text>
+            <Text style={styles.readMore}>Saber mas</Text>
           </TouchableOpacity>
 
           <View style={styles.volumeContainer}>
-            <Text style={styles.volumeLabel}>Volume: {producto.volumen}</Text>
+            <Text style={styles.volumeLabel}>Volumen: {producto.volumen}</Text>
             
             <View style={styles.tamañosContainer}>
               {tamanos.map((tamano) => (
@@ -93,7 +93,7 @@ const ProductDetail = ({ route, navigation }) => {
               colors={["#3e2723", "#5d4037"]}
               style={styles.orderGradient}
             >
-              <Text style={styles.orderButtonText}>Order Now</Text>
+              <Text style={styles.orderButtonText}>Orden nueva</Text>
             </LinearGradient>
           </TouchableOpacity>
         </View>

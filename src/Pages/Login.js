@@ -9,12 +9,14 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Alert,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 
 const Login = ({ navigation }) => {
   const [usuario, setUsuario] = useState("");
   const [contraseña, setContraseña] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(50)).current;
@@ -80,15 +82,65 @@ const Login = ({ navigation }) => {
     });
   }, []);
 
-  // En Login.js, modifica handleLogin:
-  const handleLogin = () => {
+  const handleLogin = async () => {
+    // Validar campos vacíos
     if (!usuario || !contraseña) {
       Alert.alert("Error", "Por favor completa todos los campos");
       return;
     }
 
-    // Aquí iría la lógica de validación
-    navigation.replace("Home"); // ← Agregar esta línea
+    setLoading(true);
+
+    try {
+      console.log("Intentando login...");
+      console.log("Usuario:", usuario);
+      
+      const response = await fetch(
+        "http://192.168.218.71/CoffeKo_API/login.php",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+          },
+          body: JSON.stringify({
+            usuario: usuario.trim(),
+            contraseña: contraseña,
+          }),
+        }
+      );
+
+      console.log("Status de respuesta:", response.status);
+      
+      const data = await response.json();
+      console.log("Datos recibidos:", data);
+
+      if (data.status === "success") {
+        Alert.alert(
+          "¡Bienvenido!",
+          `Hola ${data.user.usuario}`,
+          [
+            {
+              text: "Continuar",
+              onPress: () => navigation.replace("Home"),
+            },
+          ]
+        );
+      } else {
+        Alert.alert("Error", data.msg || "Usuario o contraseña incorrectos");
+      }
+    } catch (error) {
+      console.error("Error completo:", error);
+      Alert.alert(
+        "Error de Conexión",
+        "No se pudo conectar con el servidor. Verifica:\n\n" +
+        "1. Que XAMPP/WAMP esté ejecutándose\n" +
+        "2. La IP sea correcta \n" +
+        "3. Apache y MySQL estén corriendo"
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleCrearCuenta = () => {
@@ -153,6 +205,7 @@ const Login = ({ navigation }) => {
                     value={usuario}
                     onChangeText={setUsuario}
                     autoCapitalize="none"
+                    editable={!loading}
                   />
                 </View>
               </View>
@@ -169,28 +222,35 @@ const Login = ({ navigation }) => {
                     onChangeText={setContraseña}
                     secureTextEntry
                     autoCapitalize="none"
+                    editable={!loading}
                   />
                 </View>
               </View>
 
               {/* Botón Iniciar Sesión */}
               <TouchableOpacity
-                style={styles.loginButton}
+                style={[styles.loginButton, loading && styles.buttonDisabled]}
                 onPress={handleLogin}
                 activeOpacity={0.8}
+                disabled={loading}
               >
                 <LinearGradient
-                  colors={["#3e2723", "#5d4037"]}
+                  colors={loading ? ["#8d6e63", "#a1887f"] : ["#3e2723", "#5d4037"]}
                   style={styles.buttonGradient}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                 >
-                  <Text style={styles.loginButtonText}>Iniciar Sesión</Text>
+                  <Text style={styles.loginButtonText}>
+                    {loading ? "Iniciando..." : "Iniciar Sesión"}
+                  </Text>
                 </LinearGradient>
               </TouchableOpacity>
 
               {/* Olvidé mi contraseña */}
-              <TouchableOpacity style={styles.forgotPassword}>
+              <TouchableOpacity 
+                style={styles.forgotPassword}
+                disabled={loading}
+              >
                 <Text style={styles.forgotPasswordText}>
                   ¿Olvidaste tu contraseña?
                 </Text>
@@ -208,6 +268,7 @@ const Login = ({ navigation }) => {
                 style={styles.registerButton}
                 onPress={handleCrearCuenta}
                 activeOpacity={0.8}
+                disabled={loading}
               >
                 <Text style={styles.registerButtonText}>Crear Cuenta</Text>
               </TouchableOpacity>
@@ -257,7 +318,7 @@ const styles = StyleSheet.create({
     textShadowRadius: 6,
   },
   divider: {
-    width: 10,
+    width: 100,
     height: 3,
     backgroundColor: "#5d4037",
     marginVertical: 12,
@@ -312,6 +373,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 5,
+  },
+  buttonDisabled: {
+    opacity: 0.6,
   },
   buttonGradient: {
     paddingVertical: 16,

@@ -1,5 +1,4 @@
-// Productos.js
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -10,104 +9,227 @@ import {
   TextInput,
   Image,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Picker } from "@react-native-picker/picker";
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from "@expo/vector-icons";
+import Categories from "../Components/Categories";
 import NavBar from "../Components/NavBar";
+
+const API_URL = "http://192.168.218.71/CoffeKo_API";
 
 const Productos = () => {
   const [productos, setProductos] = useState([]);
+  const [categorias, setCategorias] = useState([]);
+  const [categoriasParaFiltro, setCategoriasParaFiltro] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [editando, setEditando] = useState(false);
   const [productoActual, setProductoActual] = useState(null);
   const [categoriaFiltro, setCategoriaFiltro] = useState("Todos");
   const [busqueda, setBusqueda] = useState("");
-  
+
+  // Estados del formulario
   const [nombre, setNombre] = useState("");
   const [descripcion, setDescripcion] = useState("");
-  const [categoria, setCategoria] = useState("Bebidas calientes");
+  const [categoriaId, setCategoriaId] = useState("");
+  const [precio, setPrecio] = useState("");
+  const [volumen, setVolumen] = useState("");
   const [imagen, setImagen] = useState("");
   const [tiempoPreparacion, setTiempoPreparacion] = useState("");
 
-  const categorias = [
-    "Bebidas calientes",
-    "Bebidas frías",
-    "Postres",
-    "Comida",
-  ];
+  useEffect(() => {
+    cargarDatos();
+  }, []);
 
-  const categoriasFiltro = ["Todos", ...categorias];
+  const cargarDatos = async () => {
+    await Promise.all([cargarCategorias(), cargarProductos()]);
+  };
 
-  const getCategoriaIcon = (cat) => {
-    switch (cat) {
-      case "Bebidas calientes":
-        return "cafe";
-      case "Bebidas frías":
-        return "snow";
-      case "Postres":
-        return "ice-cream";
-      case "Comida":
-        return "fast-food";
-      default:
-        return "apps";
+  const cargarCategorias = async () => {
+    try {
+      console.log("Cargando categorías...");
+      const response = await fetch(`${API_URL}/categorias.php`);
+      const data = await response.json();
+
+      console.log("Categorías recibidas:", data);
+
+      if (data.success) {
+        setCategorias(data.categorias);
+        
+        // Crear lista para filtros (con "Todos" al inicio)
+        const nombresCategoria = data.categorias.map(cat => cat.nombre);
+        setCategoriasParaFiltro(['Todos', ...nombresCategoria]);
+        
+        // Establecer primera categoría para el picker del formulario
+        if (data.categorias.length > 0) {
+          setCategoriaId(data.categorias[0].id.toString());
+        }
+      } else {
+        Alert.alert("Error", data.message || "No se pudieron cargar las categorías");
+      }
+    } catch (error) {
+      console.error("Error al cargar categorías:", error);
+      Alert.alert("Error de Conexión", "Verifica que el servidor esté corriendo");
     }
+  };
+
+  const cargarProductos = async () => {
+    setRefreshing(true);
+    try {
+      console.log("Cargando productos...");
+      const response = await fetch(`${API_URL}/productos.php`);
+      const data = await response.json();
+
+      console.log("Productos recibidos:", data);
+
+      if (data.success) {
+        setProductos(data.productos);
+      } else {
+        Alert.alert("Error", data.message || "No se pudieron cargar los productos");
+      }
+    } catch (error) {
+      console.error("Error al cargar productos:", error);
+      Alert.alert("Error de Conexión", "Verifica que el servidor esté corriendo");
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const getCategoriaIcon = (nombreCategoria) => {
+    const categoryLower = nombreCategoria.toLowerCase();
+    
+    if (categoryLower.includes('caliente') || categoryLower.includes('té') || categoryLower.includes('te')) {
+      return "cafe";
+    } else if (categoryLower.includes('frí') || categoryLower.includes('fría')) {
+      return "snow";
+    } else if (categoryLower.includes('postre') || categoryLower.includes('dulce')) {
+      return "ice-cream";
+    } else if (categoryLower.includes('comida') || categoryLower.includes('plato')) {
+      return "fast-food";
+    } else if (nombreCategoria === "Todos") {
+      return "apps";
+    }
+    return "pricetag";
   };
 
   const limpiarFormulario = () => {
     setNombre("");
     setDescripcion("");
-    setCategoria("Bebidas calientes");
+    setCategoriaId(categorias.length > 0 ? categorias[0].id.toString() : "");
+    setPrecio("");
+    setVolumen("");
     setImagen("");
     setTiempoPreparacion("");
     setEditando(false);
     setProductoActual(null);
   };
 
-  const agregarProducto = () => {
-    if (!nombre || !descripcion || !tiempoPreparacion) {
-      Alert.alert("Error", "Por favor completa todos los campos obligatorios");
-      return;
+  const validarFormulario = () => {
+    if (!nombre.trim()) {
+      Alert.alert("Error", "El nombre es obligatorio");
+      return false;
     }
-
-    const nuevoProducto = {
-      id: Date.now().toString(),
-      nombre,
-      descripcion,
-      categoria,
-      imagen: imagen || "https://via.placeholder.com/150",
-      tiempoPreparacion: parseInt(tiempoPreparacion),
-    };
-
-    setProductos([...productos, nuevoProducto]);
-    limpiarFormulario();
-    setModalVisible(false);
-    Alert.alert("Éxito", "Producto agregado correctamente");
+    if (!descripcion.trim()) {
+      Alert.alert("Error", "La descripción es obligatoria");
+      return false;
+    }
+    if (!precio || parseFloat(precio) <= 0) {
+      Alert.alert("Error", "El precio debe ser mayor a 0");
+      return false;
+    }
+    if (!tiempoPreparacion || parseInt(tiempoPreparacion) <= 0) {
+      Alert.alert("Error", "El tiempo de preparación debe ser mayor a 0");
+      return false;
+    }
+    return true;
   };
 
-  const editarProducto = () => {
-    if (!nombre || !descripcion || !tiempoPreparacion) {
-      Alert.alert("Error", "Por favor completa todos los campos obligatorios");
-      return;
+  const agregarProducto = async () => {
+    if (!validarFormulario()) return;
+
+    setLoading(true);
+
+    try {
+      console.log("Creando producto...");
+      const response = await fetch(`${API_URL}/productos.php`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          nombre: nombre.trim(),
+          descripcion: descripcion.trim(),
+          categoria_id: parseInt(categoriaId),
+          precio: parseFloat(precio),
+          volumen: volumen.trim() || null,
+          tiempoPreparacion: parseInt(tiempoPreparacion),
+          imagen: imagen.trim() || null,
+        }),
+      });
+
+      const data = await response.json();
+      console.log("Respuesta crear:", data);
+
+      if (data.success) {
+        Alert.alert("¡Éxito!", "Producto agregado correctamente");
+        limpiarFormulario();
+        setModalVisible(false);
+        cargarProductos();
+      } else {
+        Alert.alert("Error", data.message || "No se pudo agregar el producto");
+      }
+    } catch (error) {
+      console.error("Error:", error);
+      Alert.alert("Error", "No se pudo conectar con el servidor");
+    } finally {
+      setLoading(false);
     }
+  };
 
-    const productosActualizados = productos.map((prod) =>
-      prod.id === productoActual.id
-        ? {
-            ...prod,
-            nombre,
-            descripcion,
-            categoria,
-            imagen: imagen || "https://via.placeholder.com/150",
-            tiempoPreparacion: parseInt(tiempoPreparacion),
-          }
-        : prod
-    );
+  const editarProducto = async () => {
+    if (!validarFormulario()) return;
 
-    setProductos(productosActualizados);
-    limpiarFormulario();
-    setModalVisible(false);
-    Alert.alert("Éxito", "Producto actualizado correctamente");
+    setLoading(true);
+
+    try {
+      console.log("Actualizando producto...");
+      const response = await fetch(`${API_URL}/productos.php`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          id: productoActual.id,
+          nombre: nombre.trim(),
+          descripcion: descripcion.trim(),
+          categoria_id: parseInt(categoriaId),
+          precio: parseFloat(precio),
+          volumen: volumen.trim() || null,
+          tiempoPreparacion: parseInt(tiempoPreparacion),
+          imagen: imagen.trim() || null,
+        }),
+      });
+
+      const data = await response.json();
+      console.log("Respuesta actualizar:", data);
+
+      if (data.success) {
+        Alert.alert("¡Éxito!", "Producto actualizado correctamente");
+        limpiarFormulario();
+        setModalVisible(false);
+        cargarProductos();
+      } else {
+        Alert.alert("Error", data.message || "No se pudo actualizar el producto");
+      }
+    } catch (error) {
+      console.error("Error:", error);
+      Alert.alert("Error", "No se pudo conectar con el servidor");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const eliminarProducto = (id) => {
@@ -119,9 +241,33 @@ const Productos = () => {
         {
           text: "Eliminar",
           style: "destructive",
-          onPress: () => {
-            setProductos(productos.filter((prod) => prod.id !== id));
-            Alert.alert("Éxito", "Producto eliminado correctamente");
+          onPress: async () => {
+            setLoading(true);
+            try {
+              console.log("Eliminando producto...");
+              const response = await fetch(`${API_URL}/productos.php`, {
+                method: "DELETE",
+                headers: {
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({ id }),
+              });
+
+              const data = await response.json();
+              console.log("Respuesta eliminar:", data);
+
+              if (data.success) {
+                Alert.alert("¡Éxito!", "Producto eliminado correctamente");
+                cargarProductos();
+              } else {
+                Alert.alert("Error", data.message || "No se pudo eliminar el producto");
+              }
+            } catch (error) {
+              console.error("Error:", error);
+              Alert.alert("Error", "No se pudo conectar con el servidor");
+            } finally {
+              setLoading(false);
+            }
           },
         },
       ]
@@ -133,8 +279,10 @@ const Productos = () => {
     setProductoActual(producto);
     setNombre(producto.nombre);
     setDescripcion(producto.descripcion);
-    setCategoria(producto.categoria);
-    setImagen(producto.imagen);
+    setCategoriaId(producto.categoria_id.toString());
+    setPrecio(producto.precio.toString());
+    setVolumen(producto.volumen || "");
+    setImagen(producto.imagen || "");
     setTiempoPreparacion(producto.tiempoPreparacion.toString());
     setModalVisible(true);
   };
@@ -166,12 +314,12 @@ const Productos = () => {
           <TouchableOpacity
             style={styles.btnAgregarHeader}
             onPress={abrirModalAgregar}
+            disabled={loading}
           >
             <Ionicons name="add-circle" size={40} color="#4caf50" />
           </TouchableOpacity>
         </View>
 
-        {/* Barra de búsqueda */}
         <View style={styles.searchBar}>
           <Ionicons name="search" size={20} color="#8d6e63" />
           <TextInput
@@ -189,42 +337,19 @@ const Productos = () => {
         </View>
       </LinearGradient>
 
-      {/* Filtros de categoría */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.categoriasScroll}
-        contentContainerStyle={styles.categoriasContainer}
-      >
-        {categoriasFiltro.map((cat) => (
-          <TouchableOpacity
-            key={cat}
-            style={[
-              styles.categoriaBtn,
-              categoriaFiltro === cat && styles.categoriaBtnActiva,
-            ]}
-            onPress={() => setCategoriaFiltro(cat)}
-            activeOpacity={0.7}
-          >
-            <Ionicons
-              name={getCategoriaIcon(cat)}
-              size={20}
-              color={categoriaFiltro === cat ? "#fff" : "#5d4037"}
-            />
-            <Text
-              style={[
-                styles.categoriaText,
-                categoriaFiltro === cat && styles.categoriaTextActiva,
-              ]}
-            >
-              {cat}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
+      <Categories
+        categories={categoriasParaFiltro}
+        activeCategory={categoriaFiltro}
+        onSelectCategory={setCategoriaFiltro}
+      />
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {productosFiltrados.length === 0 ? (
+        {refreshing ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#3e2723" />
+            <Text style={styles.loadingText}>Cargando productos...</Text>
+          </View>
+        ) : productosFiltrados.length === 0 ? (
           <View style={styles.emptyState}>
             <Ionicons name="cafe-outline" size={80} color="#d7ccc8" />
             <Text style={styles.emptyText}>
@@ -243,11 +368,15 @@ const Productos = () => {
             {productosFiltrados.map((producto) => (
               <View key={producto.id} style={styles.productoCard}>
                 <Image
-                  source={{ uri: producto.imagen }}
+                  source={{
+                    uri:
+                      producto.imagen ||
+                      "https://via.placeholder.com/300x200/c9a880/ffffff?text=Sin+Imagen",
+                  }}
                   style={styles.productoImagen}
                 />
                 <LinearGradient
-                  colors={["transparent", "rgba(0,0,0,0.7)"]}
+                  colors={["transparent", "rgba(0,0,0,0.8)"]}
                   style={styles.productoGradient}
                 />
                 <View style={styles.productoOverlay}>
@@ -266,12 +395,14 @@ const Productos = () => {
                       <TouchableOpacity
                         style={styles.btnEditar}
                         onPress={() => abrirModalEditar(producto)}
+                        disabled={loading}
                       >
                         <Ionicons name="pencil" size={16} color="#fff" />
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={styles.btnEliminar}
                         onPress={() => eliminarProducto(producto.id)}
+                        disabled={loading}
                       >
                         <Ionicons name="trash" size={16} color="#fff" />
                       </TouchableOpacity>
@@ -279,17 +410,23 @@ const Productos = () => {
                   </View>
                   <View style={styles.productoInfo}>
                     <Text style={styles.productoNombre}>{producto.nombre}</Text>
-                    <Text
-                      style={styles.productoDescripcion}
-                      numberOfLines={2}
-                    >
+                    <Text style={styles.productoDescripcion} numberOfLines={2}>
                       {producto.descripcion}
                     </Text>
                     <View style={styles.productoFooter}>
                       <View style={styles.tiempoContainer}>
-                        <Ionicons name="time-outline" size={14} color="#4caf50" />
+                        <Ionicons
+                          name="time-outline"
+                          size={14}
+                          color="#4caf50"
+                        />
                         <Text style={styles.productoTiempo}>
                           {producto.tiempoPreparacion} min
+                        </Text>
+                      </View>
+                      <View style={styles.precioContainer}>
+                        <Text style={styles.productoPrecio}>
+                          ${producto.precio.toFixed(2)}
                         </Text>
                       </View>
                     </View>
@@ -302,7 +439,7 @@ const Productos = () => {
         <View style={{ height: 100 }} />
       </ScrollView>
 
-      {/* Modal para agregar/editar producto */}
+      {/* Modal para agregar/editar */}
       <Modal
         animationType="slide"
         transparent={true}
@@ -323,6 +460,7 @@ const Productos = () => {
                   setModalVisible(false);
                   limpiarFormulario();
                 }}
+                disabled={loading}
               >
                 <Ionicons name="close-circle" size={32} color="#8d6e63" />
               </TouchableOpacity>
@@ -337,6 +475,7 @@ const Productos = () => {
                 placeholder="Ej: Café Americano"
                 value={nombre}
                 onChangeText={setNombre}
+                editable={!loading}
               />
 
               <Text style={styles.label}>
@@ -350,6 +489,7 @@ const Productos = () => {
                 onChangeText={setDescripcion}
                 multiline
                 numberOfLines={3}
+                editable={!loading}
               />
 
               <Text style={styles.label}>
@@ -357,15 +497,43 @@ const Productos = () => {
               </Text>
               <View style={styles.pickerContainer}>
                 <Picker
-                  selectedValue={categoria}
-                  onValueChange={(itemValue) => setCategoria(itemValue)}
+                  selectedValue={categoriaId}
+                  onValueChange={(itemValue) => setCategoriaId(itemValue)}
                   style={styles.picker}
+                  enabled={!loading}
                 >
                   {categorias.map((cat) => (
-                    <Picker.Item key={cat} label={cat} value={cat} />
+                    <Picker.Item
+                      key={cat.id}
+                      label={cat.nombre}
+                      value={cat.id.toString()}
+                    />
                   ))}
                 </Picker>
               </View>
+
+              <Text style={styles.label}>
+                <Ionicons name="cash" size={16} color="#3e2723" /> Precio *
+              </Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Ej: 45.00"
+                value={precio}
+                onChangeText={setPrecio}
+                keyboardType="decimal-pad"
+                editable={!loading}
+              />
+
+              <Text style={styles.label}>
+                <Ionicons name="resize" size={16} color="#3e2723" /> Volumen
+              </Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Ej: 250ml, Grande, Mediano"
+                value={volumen}
+                onChangeText={setVolumen}
+                editable={!loading}
+              />
 
               <Text style={styles.label}>
                 <Ionicons name="image" size={16} color="#3e2723" /> URL de
@@ -376,6 +544,7 @@ const Productos = () => {
                 placeholder="https://ejemplo.com/imagen.jpg"
                 value={imagen}
                 onChangeText={setImagen}
+                editable={!loading}
               />
 
               <Text style={styles.label}>
@@ -388,6 +557,7 @@ const Productos = () => {
                 value={tiempoPreparacion}
                 onChangeText={setTiempoPreparacion}
                 keyboardType="numeric"
+                editable={!loading}
               />
 
               <View style={styles.modalBotones}>
@@ -397,22 +567,30 @@ const Productos = () => {
                     setModalVisible(false);
                     limpiarFormulario();
                   }}
+                  disabled={loading}
                 >
                   <Ionicons name="close" size={20} color="#424242" />
                   <Text style={styles.btnCancelarText}>Cancelar</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={styles.btnGuardar}
+                  style={[styles.btnGuardar, loading && styles.btnDisabled]}
                   onPress={editando ? editarProducto : agregarProducto}
+                  disabled={loading}
                 >
-                  <Ionicons
-                    name={editando ? "checkmark-done" : "add"}
-                    size={20}
-                    color="#fff"
-                  />
-                  <Text style={styles.btnGuardarText}>
-                    {editando ? "Actualizar" : "Guardar"}
-                  </Text>
+                  {loading ? (
+                    <ActivityIndicator color="#fff" size="small" />
+                  ) : (
+                    <>
+                      <Ionicons
+                        name={editando ? "checkmark-done" : "add"}
+                        size={20}
+                        color="#fff"
+                      />
+                      <Text style={styles.btnGuardarText}>
+                        {editando ? "Actualizar" : "Guardar"}
+                      </Text>
+                    </>
+                  )}
                 </TouchableOpacity>
               </View>
             </ScrollView>
@@ -442,7 +620,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   headerTitle: {
-    fontSize: 32,
+    fontSize: 30,
     fontWeight: "bold",
     color: "#fff",
   },
@@ -473,42 +651,19 @@ const styles = StyleSheet.create({
     color: "#3e2723",
     marginLeft: 10,
   },
-  categoriasScroll: {
-    maxHeight: 70,
-  },
-  categoriasContainer: {
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-    gap: 10,
-  },
-  categoriaBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-    backgroundColor: "#fff",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
-    gap: 6,
-  },
-  categoriaBtnActiva: {
-    backgroundColor: "#3e2723",
-  },
-  categoriaText: {
-    fontSize: 14,
-    color: "#5d4037",
-    fontWeight: "600",
-  },
-  categoriaTextActiva: {
-    color: "#fff",
-  },
   content: {
     flex: 1,
     padding: 20,
+  },
+  loadingContainer: {
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 100,
+  },
+  loadingText: {
+    marginTop: 15,
+    fontSize: 16,
+    color: "#8d6e63",
   },
   emptyState: {
     alignItems: "center",
@@ -568,7 +723,7 @@ const styles = StyleSheet.create({
   categoriaChip: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(62, 39, 35, 0.9)",
+    backgroundColor: "rgba(201, 168, 128, 0.9)",
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 12,
@@ -633,6 +788,17 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "#4caf50",
     fontWeight: "700",
+  },
+  precioContainer: {
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  productoPrecio: {
+    fontSize: 16,
+    color: "#fff",
+    fontWeight: "bold",
   },
   modalOverlay: {
     flex: 1,
@@ -704,30 +870,32 @@ const styles = StyleSheet.create({
     backgroundColor: "#e0e0e0",
     padding: 15,
     borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  btnCancelarText: {
-    color: "#424242",
-    fontWeight: "bold",
-    fontSize: 16,
-  },
-  btnGuardar: {
-    flex: 1,
-    flexDirection: "row",
-    backgroundColor: "#4caf50",
-    padding: 15,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  btnGuardarText: {
-    color: "#fff",
-    fontWeight: "bold",
-    fontSize: 16,
-  },
+    alignItems:"center",
+justifyContent: "center",
+gap: 8,
+},
+btnCancelarText: {
+color: "#424242",
+fontWeight: "bold",
+fontSize: 16,
+},
+btnGuardar: {
+flex: 1,
+flexDirection: "row",
+backgroundColor: "#4caf50",
+padding: 15,
+borderRadius: 12,
+alignItems: "center",
+justifyContent: "center",
+gap: 8,
+},
+btnGuardarText: {
+color: "#fff",
+fontWeight: "bold",
+fontSize: 16,
+},
+btnDisabled: {
+opacity: 0.6,
+},
 });
-
 export default Productos;
